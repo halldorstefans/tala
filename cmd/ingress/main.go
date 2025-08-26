@@ -1,7 +1,6 @@
 package main
 
 import (
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -17,24 +16,20 @@ import (
 
 // Server represents the main application server
 type Ingress struct {
-	db     *sql.DB
+	db     *internal.Database
 	config internal.Config
 	mqtt   mqtt.Client
 }
 
 func NewIngress(config internal.Config) (*Ingress, error) {
 	// Initialize database
-	db, err := sql.Open(config.DatabaseType, config.DatabaseURL)
+	database, err := internal.NewDB(config)
 	if err != nil {
-		return nil, fmt.Errorf("failed to connect to database: %w", err)
-	}
-
-	if err := db.Ping(); err != nil {
-		return nil, fmt.Errorf("failed to ping database: %w", err)
+		log.Fatal("Failed to connect to database:", err)
 	}
 
 	ingress := &Ingress{
-		db:     db,
+		db:     database,
 		config: config,
 	}
 
@@ -80,30 +75,9 @@ func (i *Ingress) mqttMessageHandler(client mqtt.Client, msg mqtt.Message) {
 		data.Timestamp = time.Now()
 	}
 
-	if err := i.storeTelemetryData(data); err != nil {
+	if err := i.db.StoreTelemetryData(data); err != nil {
 		log.Printf("Error storing telemetry data: %v", err)
 	}
-}
-
-// storeTelemetryData inserts telemetry data into the database
-func (i *Ingress) storeTelemetryData(data internal.TelemetryData) error {
-	query := `
-	INSERT INTO telemetry_data (
-		device_id, timestamp,
-		gps_latitude, gps_longitude, gps_altitude, gps_speed, gps_heading, gps_satellites, gps_hdop,
-		imu_accel_x, imu_accel_y, imu_accel_z, imu_gyro_x, imu_gyro_y, imu_gyro_z, imu_mag_x, imu_mag_y, imu_mag_z,
-		battery_voltage, battery_current, battery_temperature, battery_state_of_charge
-	) VALUES (
-		$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22
-	)`
-
-	_, err := i.db.Exec(query,
-		data.DeviceID, data.Timestamp,
-		data.GPS.Latitude, data.GPS.Longitude, data.GPS.Altitude, data.GPS.Speed, data.GPS.Heading, data.GPS.Satellites, data.GPS.HDOP,
-		data.IMU.AccelX, data.IMU.AccelY, data.IMU.AccelZ, data.IMU.GyroX, data.IMU.GyroY, data.IMU.GyroZ, data.IMU.MagX, data.IMU.MagY, data.IMU.MagZ,
-		data.Battery.Voltage, data.Battery.Current, data.Battery.Temperature, data.Battery.StateOfCharge,
-	)
-	return err
 }
 
 func main() {

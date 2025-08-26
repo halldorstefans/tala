@@ -46,6 +46,13 @@ type Battery struct {
 	StateOfCharge float64 `json:"state_of_charge"`
 }
 
+type DeviceInfo struct {
+	DeviceID    string    `json:"device_id"`
+	RecordCount int       `json:"record_count"`
+	FirstSeen   time.Time `json:"first_seen"`
+	LastSeen    time.Time `json:"last_seen"`
+}
+
 // Config holds application configuration
 type Config struct {
 	DatabaseType string
