@@ -1,9 +1,9 @@
-package main
+package internal
 
 import "os"
 
 // getConfigFromEnv loads configuration from environment variables
-func getConfigFromEnv() Config {
+func GetConfigFromEnv() Config {
 	config := Config{
 		DatabaseType: getEnv("DB_TYPE", "sqlite3"),
 		DatabaseURL:  getEnv("DB_URL", "telemetry.db"),

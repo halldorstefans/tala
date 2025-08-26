@@ -1,4 +1,4 @@
-package main
+package internal
 
 import (
 	"database/sql"
@@ -14,6 +14,13 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
 )
+
+// Server represents the main application server
+type Server struct {
+	db     *sql.DB
+	config Config
+	mqtt   mqtt.Client
+}
 
 // NewServer creates a new server instance
 func NewServer(config Config) (*Server, error) {
@@ -35,11 +42,6 @@ func NewServer(config Config) (*Server, error) {
 	// Initialize database schema
 	if err := server.initDatabase(); err != nil {
 		return nil, fmt.Errorf("failed to initialize database: %w", err)
-	}
-
-	// Initialize MQTT client
-	if err := server.initMQTT(); err != nil {
-		return nil, fmt.Errorf("failed to initialize MQTT: %w", err)
 	}
 
 	return server, nil
@@ -119,66 +121,6 @@ func (s *Server) initDatabase() error {
 	}
 
 	_, err := s.db.Exec(schema)
-	return err
-}
-
-// initMQTT initializes the MQTT client and subscribes to telemetry topic
-func (s *Server) initMQTT() error {
-	opts := mqtt.NewClientOptions()
-	opts.AddBroker(s.config.MQTTBroker)
-	opts.SetClientID("telemetry-server")
-	opts.SetDefaultPublishHandler(s.mqttMessageHandler)
-
-	s.mqtt = mqtt.NewClient(opts)
-	if token := s.mqtt.Connect(); token.Wait() && token.Error() != nil {
-		return token.Error()
-	}
-
-	// Subscribe to telemetry topic
-	if token := s.mqtt.Subscribe(s.config.MQTTTopic, 0, nil); token.Wait() && token.Error() != nil {
-		return token.Error()
-	}
-
-	log.Printf("Connected to MQTT broker and subscribed to topic: %s", s.config.MQTTTopic)
-	return nil
-}
-
-// mqttMessageHandler processes incoming MQTT messages
-func (s *Server) mqttMessageHandler(client mqtt.Client, msg mqtt.Message) {
-	var data TelemetryData
-	if err := json.Unmarshal(msg.Payload(), &data); err != nil {
-		log.Printf("Error unmarshaling telemetry data: %v", err)
-		return
-	}
-
-	// Set timestamp if not provided
-	if data.Timestamp.IsZero() {
-		data.Timestamp = time.Now()
-	}
-
-	if err := s.storeTelemetryData(data); err != nil {
-		log.Printf("Error storing telemetry data: %v", err)
-	}
-}
-
-// storeTelemetryData inserts telemetry data into the database
-func (s *Server) storeTelemetryData(data TelemetryData) error {
-	query := `
-	INSERT INTO telemetry_data (
-		device_id, timestamp,
-		gps_latitude, gps_longitude, gps_altitude, gps_speed, gps_heading, gps_satellites, gps_hdop,
-		imu_accel_x, imu_accel_y, imu_accel_z, imu_gyro_x, imu_gyro_y, imu_gyro_z, imu_mag_x, imu_mag_y, imu_mag_z,
-		battery_voltage, battery_current, battery_temperature, battery_state_of_charge
-	) VALUES (
-		$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22
-	)`
-
-	_, err := s.db.Exec(query,
-		data.DeviceID, data.Timestamp,
-		data.GPS.Latitude, data.GPS.Longitude, data.GPS.Altitude, data.GPS.Speed, data.GPS.Heading, data.GPS.Satellites, data.GPS.HDOP,
-		data.IMU.AccelX, data.IMU.AccelY, data.IMU.AccelZ, data.IMU.GyroX, data.IMU.GyroY, data.IMU.GyroZ, data.IMU.MagX, data.IMU.MagY, data.IMU.MagZ,
-		data.Battery.Voltage, data.Battery.Current, data.Battery.Temperature, data.Battery.StateOfCharge,
-	)
 	return err
 }
 

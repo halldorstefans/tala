@@ -1,10 +1,7 @@
-package main
+package internal
 
 import (
-	"database/sql"
 	"time"
-
-	mqtt "github.com/eclipse/paho.mqtt.golang"
 )
 
 // TelemetryData represents the complete telemetry payload
@@ -56,11 +53,4 @@ type Config struct {
 	MQTTBroker   string
 	MQTTTopic    string
 	HTTPPort     string
-}
-
-// Server represents the main application server
-type Server struct {
-	db     *sql.DB
-	config Config
-	mqtt   mqtt.Client
 }
