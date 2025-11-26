@@ -2,26 +2,35 @@ package main
 
 import (
 	"log"
+	"net/http"
+	"strconv"
 
-	"github.com/halldorstefans/tala/internal"
+	"github.com/halldorstefans/tala/internal/auth"
+	"github.com/halldorstefans/tala/internal/config"
+	"github.com/halldorstefans/tala/internal/db"
+	"github.com/halldorstefans/tala/internal/server"
 
-	_ "github.com/lib/pq"           // PostgreSQL driver
-	_ "github.com/mattn/go-sqlite3" // SQLite driver
+	_ "github.com/lib/pq" // PostgreSQL driver
 )
 
 func main() {
-	config := internal.GetConfigFromEnv()
-
-	server, err := internal.NewServer(config)
+	cfg, err := config.LoadConfig()
 	if err != nil {
-		log.Fatalf("Failed to create server: %v", err)
+		log.Fatalf("failed to load config: %v", err)
 	}
-	defer server.Close()
 
-	log.Printf("Vehicle API Telemetry Server starting...")
-	log.Printf("Database: %s", config.DatabaseType)
+	auth.SetJWTSecret(cfg.JWTSecret)
 
-	if err := server.Run(); err != nil {
-		log.Fatalf("Server failed: %v", err)
+	if err := db.InitDB(cfg); err != nil {
+		log.Fatalf("failed to initialize database: %v", err)
+	}
+
+	defer db.CloseDB()
+
+	serverHandler := server.SetupRoutes(cfg)
+	log.Printf("Server started on %d...", cfg.Server.Port)
+
+	if err := http.ListenAndServe(":"+strconv.Itoa(cfg.Server.Port), serverHandler); err != nil {
+		log.Fatalf("could not start server: %v", err)
 	}
 }
