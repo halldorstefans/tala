@@ -19,6 +19,8 @@ func main() {
 		log.Fatalf("failed to load config: %v", err)
 	}
 
+	log.Printf("Loaded config: %s", cfg.SafeString())
+
 	auth.SetJWTSecret(cfg.JWTSecret)
 
 	if err := db.InitDB(cfg); err != nil {

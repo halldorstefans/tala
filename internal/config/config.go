@@ -115,3 +115,11 @@ func getEnv(key, defaultValue string) string {
 	}
 	return defaultValue
 }
+
+// Add a method to redact sensitive fields when printing
+func (c *Config) SafeString() string {
+	return fmt.Sprintf(
+		"ENV=%s, DATABASE_TYPE=%s, DATABASE_HOST=%s, DATABASE_PORT=%d, DATABASE_USER=%s, DATABASE_NAME=%s, DATABASE_SSLMODE=%s, SERVER_PORT=%d, JWT_SECRET=***REDACTED***",
+		c.Environment, c.Database.Type, c.Database.Host, c.Database.Port, c.Database.User, c.Database.DBName, c.Database.SSLMode, c.Server.Port,
+	)
+}
